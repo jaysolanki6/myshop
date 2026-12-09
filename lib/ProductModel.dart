@@ -1,5 +1,6 @@
-
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'edit_product.dart';
 
 class ProductModel extends StatelessWidget {
   final List list;
@@ -18,18 +19,12 @@ class ProductModel extends StatelessWidget {
         // API માંથી product details મેળવો
         final product = list[index];
 
-        final String productName =
-        (product["pname"] ?? "No Name").toString();
-
-        final String price =
-        (product["fprice"] ?? "0").toString();
-
-        // API માંથી આવતો complete image URL
-        final String imageUrl =
-        (product["pimage"] ?? "").toString().trim();
-
-        debugPrint("Product: $productName");
-        debugPrint("Image URL: $imageUrl");
+        final String pid = (product["id"] ?? "").toString();
+        final String productName = (product["pname"] ?? "No Name").toString();
+        final String dprice = (product["dprice"] ?? "0").toString();
+        final String fprice = (product["fprice"] ?? "0").toString();
+        final String quantity = (product["quantity"] ?? "0").toString();
+        final String imageUrl = (product["pimage"] ?? "").toString().trim();
 
         return Card(
           margin: const EdgeInsets.symmetric(
@@ -71,10 +66,6 @@ class ProductModel extends StatelessWidget {
 
                   // Image error handling
                   errorBuilder: (context, error, stackTrace) {
-                    debugPrint(
-                      "Image loading error for $productName: $error",
-                    );
-
                     return Container(
                       color: Colors.grey.shade200,
                       child: const Icon(
@@ -107,21 +98,86 @@ class ProductModel extends StatelessWidget {
               ),
             ),
 
-            // Product Price
+            // Product Price and Quantity
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                "Price: ₹$price",
-                style: const TextStyle(
-                  fontSize: 14,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Price: ₹$fprice",
+                    style: const TextStyle(
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    "Quantity: $quantity",
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.blueGrey,
+                    ),
+                  ),
+                ],
               ),
             ),
 
-            // Trailing Icon
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 14,
+            // Trailing Icons (Edit & Delete)
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit, color: Colors.blue),
+                  onPressed: () {
+                    // Edit_product પેજ પર રીડાયરેક્ટ કરો
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => EditData(
+                          pid: pid,
+                          pname: productName,
+                          dprice: dprice,
+                          fprice: fprice,
+                          quantity: quantity,
+                        ),
+                      ),
+                    ).then((value) {
+                      // refresh handled in ProductView if needed, but passing result back
+                    });
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.red),
+                  onPressed: () {
+                    // Delete માટે કન્ફર્મેશન ડાયલોગ
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text("Delete Product"),
+                        content: const Text("Are you sure you want to delete this product?"),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text("Cancel"),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(context);
+                              // Delete API call logic
+                              var url = "https://shivaay.us.cc/Project2/delete.php";
+                              await http.post(Uri.parse(url), body: {"id": pid});
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Product deleted")),
+                              );
+                              // Ideally we should trigger a refresh here.
+                            },
+                            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         );

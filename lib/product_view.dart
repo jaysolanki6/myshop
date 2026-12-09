@@ -15,7 +15,6 @@ class _ProductViewState extends State<ProductView> {
   // પ્રોડક્ટ્સ મેળવવા માટેનું ફંક્શન
   Future<dynamic> getProducts() async {
     try {
-      // અહીં તમારી પ્રોડક્ટ વ્યુ વાળી API લિંક મૂકવી
       var url = Uri.parse("https://shivaay.us.cc/Project2/view.php");
       var response = await http.get(url);
 
@@ -35,25 +34,56 @@ class _ProductViewState extends State<ProductView> {
       appBar: AppBar(
         title: const Text("Product List"),
         backgroundColor: Colors.orangeAccent,
+        actions: [
+          // મેન્યુઅલ રિફ્રેશ બટન (ઓપ્શનલ)
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              setState(() {});
+            },
+          )
+        ],
       ),
-      body: FutureBuilder(
-        future: getProducts(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Text("સર્વર કનેક્શનમાં ભૂલ છે"));
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasData && snapshot.data.length > 0) {
-            // ProductModel માં ડેટા મોકલીએ છીએ
-            return ProductModel(list: snapshot.data);
-          }
-
-          return const Center(child: Text("કોઈ પ્રોડક્ટ મળી નથી"));
+      body: RefreshIndicator(
+        onRefresh: () async {
+          // લિસ્ટ રિફ્રેશ કરવા માટે સ્ટેટ અપડેટ કરો
+          setState(() {});
         },
+        child: FutureBuilder(
+          future: getProducts(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.4,
+                    child: const Center(child: Text("સર્વર કનેક્શનમાં ભૂલ છે. ફરી ટ્રાય કરો.")),
+                  ),
+                ],
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasData && snapshot.data is List && snapshot.data.isNotEmpty) {
+              // ProductModel માં ડેટા મોકલીએ છીએ (જેમાં ક્વોન્ટિટી દેખાશે)
+              return ProductModel(list: snapshot.data);
+            }
+
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.4,
+                  child: const Center(child: Text("કોઈ પ્રોડક્ટ મળી નથી")),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

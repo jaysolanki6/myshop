@@ -87,7 +87,7 @@ class _AddEmployeeState extends State<AddEmployee> {
                 String n = nameController.text.toString();
                 String e = emailController.text.toString();
                 String p = passwordController.text.toString();
-                String m = mobileController.text.toString();
+                String m = mobileController.text;
 
                 if (n.isNotEmpty && e.isNotEmpty && p.isNotEmpty && m.isNotEmpty) {
                   signupdata(n, e, p, m);

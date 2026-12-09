@@ -16,7 +16,7 @@ class _DesboradState extends State<Desborad> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("My Shop Dashboard123"),
+        title: const Text("My Shop Dashboard"),
         backgroundColor: Colors.blue,
       ),
       body: Padding(
