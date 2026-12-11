@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'Singin.dart';
-import 'desborad.dart';
+import 'splashscreen.dart';
+import 'app_theme.dart';
 
 void main() async {
-  // ફ્લટર બાઈન્ડિંગ શરૂ કરો
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Shared Preferences માંથી ડેટા મેળવો
-  SharedPreferences prefs = await SharedPreferences.getInstance();
-  bool? isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+  runApp(const MyApp());
+}
 
-  runApp(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    // જો isLoggedIn true હોય તો સીધું ડેશબોર્ડ, નહિતર સાઈન-ઈન પેજ
-    home: isLoggedIn ? const Desborad() : const Signin(),
-  ));
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'MyShop',
+      theme: AppTheme.lightTheme,
+      // SplashScreen handles the navigation logic (Login check)
+      home: const SplashScreen(),
+    );
+  }
 }

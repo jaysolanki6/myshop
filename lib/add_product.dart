@@ -11,73 +11,109 @@ class AddData extends StatefulWidget {
 }
 
 class _AddDataState extends State<AddData> {
-  TextEditingController pname = TextEditingController();
-  TextEditingController dprice = TextEditingController();
-  TextEditingController fprice = TextEditingController();
-  TextEditingController quantity = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  final pname = TextEditingController();
+  final dprice = TextEditingController();
+  final fprice = TextEditingController();
+  final quantity = TextEditingController();
 
   File? _image;
-  final picker = ImagePicker();
+  bool isLoading = false;
 
-  // ગેલેરીમાંથી ઈમેજ પસંદ કરવા માટે
-  Future getImage() async {
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-
-    setState(() {
-      if (pickedFile != null) {
-        _image = File(pickedFile.path);
-      }
-    });
+  @override
+  void dispose() {
+    pname.dispose();
+    dprice.dispose();
+    fprice.dispose();
+    quantity.dispose();
+    super.dispose();
   }
 
-  // સર્વર પર ડેટા અને ઈમેજ મોકલવા માટે
+  Future<void> getImage() async {
+    final pickedFile = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+
+    if (pickedFile != null && mounted) {
+      setState(() => _image = File(pickedFile.path));
+    }
+  }
+
+  String? _validateNumber(String? value, String label) {
+    if (value == null || value.trim().isEmpty) {
+      return "Enter $label";
+    }
+
+    final number = double.tryParse(value.trim());
+
+    if (number == null || number < 0) {
+      return "Enter valid $label";
+    }
+
+    return null;
+  }
+
   Future<void> addata() async {
+    if (!_formKey.currentState!.validate()) return;
+
     if (_image == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please select an image")),
+        const SnackBar(content: Text("Please select product image")),
       );
       return;
     }
 
-    var url = Uri.parse("https://shivaay.us.cc/Project2/upload.php");
-    var request = http.MultipartRequest("POST", url);
-
-    // ટેક્સ્ટ ડેટા ઉમેરો
-    request.fields['pname'] = pname.text;
-    request.fields['dprice'] = dprice.text;
-    request.fields['fprice'] = fprice.text;
-    request.fields['quantity'] = quantity.text;
-
-    // ઈમેજ ફાઈલ ઉમેરો (સર્વર પર 'pimage' નામથી જશે)
-    var pic = await http.MultipartFile.fromPath("pimage", _image!.path);
-    request.files.add(pic);
+    setState(() => isLoading = true);
 
     try {
-      var response = await request.send();
-      var responseData = await response.stream.toBytes();
-      var responseString = String.fromCharCodes(responseData);
+      final request = http.MultipartRequest(
+        "POST",
+        Uri.parse("https://shivaay.us.cc/Project2/upload.php"),
+      );
 
-      print("Response: $responseString");
+      request.fields['pname'] = pname.text.trim();
+      request.fields['dprice'] = dprice.text.trim();
+      request.fields['fprice'] = fprice.text.trim();
+      request.fields['quantity'] = quantity.text.trim();
+
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'pimage',
+          _image!.path,
+        ),
+      );
+
+      final response = await request.send();
+      final responseBody = await response.stream.bytesToString();
+
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Product Added Successfully")),
+          const SnackBar(
+            content: Text("Product added successfully"),
+            backgroundColor: Colors.green,
+          ),
         );
-        // ફિલ્ડ ક્લિયર કરો
-        pname.clear();
-        dprice.clear();
-        fprice.clear();
-        quantity.clear();
-        setState(() {
-          _image = null;
-        });
+
+        Navigator.pop(context, true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to upload: ${response.statusCode}")),
+          SnackBar(
+            content: Text("Upload failed: ${response.statusCode} $responseBody"),
+          ),
         );
       }
     } catch (e) {
-      print("Error: $e");
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error: $e")),
+      );
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -86,37 +122,104 @@ class _AddDataState extends State<AddData> {
     return Scaffold(
       appBar: AppBar(title: const Text("Add Product")),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            TextFormField(controller: pname, decoration: const InputDecoration(hintText: "Enter Product Name")),
-            TextFormField(controller: dprice, decoration: const InputDecoration(hintText: "Enter Discount Price")),
-            TextFormField(controller: fprice, decoration: const InputDecoration(hintText: "Enter Final Price")),
-            TextFormField(controller: quantity, decoration: const InputDecoration(hintText: "Enter Quantity")),
-            const SizedBox(height: 20),
-            
-            // ઈમેજ ડિસ્પ્લે
-            _image == null
-                ? const Text("No image selected.")
-                : Image.file(_image!, height: 150),
-            
-            const SizedBox(height: 10),
-            ElevatedButton.icon(
-              onPressed: getImage,
-              icon: const Icon(Icons.image),
-              label: const Text("Pick Product Image"),
-            ),
-            
-            const SizedBox(height: 30),
-            ElevatedButton(
-              onPressed: addata,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 50),
-                backgroundColor: Colors.blue,
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              GestureDetector(
+                onTap: getImage,
+                child: Container(
+                  height: 180,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: _image == null
+                      ? const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined, size: 45),
+                      SizedBox(height: 8),
+                      Text("Select Product Image"),
+                    ],
+                  )
+                      : ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.file(
+                      _image!,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
               ),
-              child: const Text("Add Product", style: TextStyle(color: Colors.white, fontSize: 18)),
-            )
-          ],
+              const SizedBox(height: 22),
+              TextFormField(
+                controller: pname,
+                decoration: const InputDecoration(
+                  labelText: "Product Name",
+                  prefixIcon: Icon(Icons.shopping_bag_outlined),
+                ),
+                validator: (value) =>
+                value == null || value.trim().isEmpty
+                    ? "Enter product name"
+                    : null,
+              ),
+              const SizedBox(height: 15),
+              TextFormField(
+                controller: dprice,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: "Display Price",
+                  prefixIcon: Icon(Icons.label_outline),
+                ),
+                validator: (value) => _validateNumber(value, "display price"),
+              ),
+              const SizedBox(height: 15),
+              TextFormField(
+                controller: fprice,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: "Sale Price",
+                  prefixIcon: Icon(Icons.currency_rupee),
+                ),
+                validator: (value) => _validateNumber(value, "sale price"),
+              ),
+              const SizedBox(height: 15),
+              TextFormField(
+                controller: quantity,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: "Quantity",
+                  prefixIcon: Icon(Icons.inventory_2_outlined),
+                ),
+                validator: (value) {
+                  if (value == null ||
+                      int.tryParse(value.trim()) == null ||
+                      int.parse(value.trim()) < 0) {
+                    return "Enter valid quantity";
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : addata,
+                  child: isLoading
+                      ? const CircularProgressIndicator()
+                      : const Text("Save Product"),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

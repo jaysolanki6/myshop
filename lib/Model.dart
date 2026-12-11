@@ -1,169 +1,134 @@
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'app_theme.dart';
 import 'update_employee.dart';
 
-class Model extends StatefulWidget {
+class Model extends StatelessWidget {
   final List list;
+  final VoidCallback? onRefresh;
 
-  const Model({super.key, required this.list});
+  const Model({super.key, required this.list, this.onRefresh});
 
-  @override
-  State<Model> createState() => _ModelState();
-}
-
-class _ModelState extends State<Model> {
-  late List employeeList;
-
-  @override
-  void initState() {
-    super.initState();
-    employeeList = List.from(widget.list);
-  }
-
-  Future<void> getdata() async {
-    var url = "https://shivaay.us.cc/Project2/user_view.php";
-
+  Future<void> _deleteEmployee(BuildContext context, String id) async {
+    final url = Uri.parse("https://shivaay.us.cc/Project2/user_delete.php");
     try {
-      var resp = await http.get(Uri.parse(url));
-
-      if (resp.statusCode == 200) {
-        setState(() {
-          employeeList = jsonDecode(resp.body);
-        });
+      final response = await http.post(url, body: {"id": id});
+      if (response.statusCode == 200) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Staff removed successfully"), backgroundColor: Colors.green),
+          );
+          if (onRefresh != null) onRefresh!();
+        }
       }
     } catch (e) {
-      print(e);
-    }
-  }
-
-  Future<void> deleteEmployee(id) async {
-    var url = "https://shivaay.us.cc/Project2/user_delete.php";
-
-    try {
-      var resp = await http.post(
-        Uri.parse(url),
-        body: {
-          "id": id.toString(),
-        },
-      );
-
-      print("Delete Response: ${resp.body}");
-
-      if (resp.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Employee Deleted Successfully"),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        getdata();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Delete Failed"),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (e) {
-      print(e);
+      debugPrint("Delete error: $e");
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
-      itemCount: employeeList.length,
+      itemCount: list.length,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      physics: const BouncingScrollPhysics(),
       itemBuilder: (context, index) {
-        var item = employeeList[index];
+        final item = list[index];
+        final String id = item['id'].toString();
+        final String name = item['name'] ?? "Unknown";
+        final String email = item['email'] ?? "No Email";
+        final String mobile = item['mobileno'] ?? "No Mobile";
 
-        return Card(
-          margin: const EdgeInsets.all(10),
-          elevation: 4,
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(10),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Text(
-                  "Employee ID: ${item['id']}",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                // User Avatar
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withAlpha(20),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.person, color: AppTheme.primaryColor),
+                ),
+                const SizedBox(width: 16),
+                // Details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        mobile,
+                        style: const TextStyle(fontSize: 13, color: AppTheme.subTextColor),
+                      ),
+                      Text(
+                        email,
+                        style: const TextStyle(fontSize: 13, color: AppTheme.subTextColor),
+                      ),
+                    ],
                   ),
                 ),
-
-                const SizedBox(height: 10),
-
-                Text("Name: ${item['name']}"),
-
-                Text("Mobile: ${item['mobileno']}"),
-
-                Text("Email: ${item['email']}"),
-
-                Text("Password: ${item['password']}"),
-
-                const SizedBox(height: 15),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                // Actions
+                Column(
                   children: [
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.edit),
-                      label: const Text("Edit"),
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, color: AppTheme.primaryColor, size: 22),
                       onPressed: () async {
-                        var result = await Navigator.push(
+                        final result = await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => UpdateEmployee(
-                              id: item['id'],
-                              name: item['name'],
-                              mobileno: item['mobileno'],
-                              email: item['email'],
-                              password: item['password'],
+                              id: id,
+                              name: name,
+                              mobileno: mobile,
+                              email: email,
+                              password: item['password'] ?? "",
                             ),
                           ),
                         );
-
-                        if (result == true) {
-                          getdata();
-                        }
+                        if (result == true && onRefresh != null) onRefresh!();
                       },
                     ),
-
-                    const SizedBox(width: 10),
-
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.delete),
-                      label: const Text("Delete"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                      ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: AppTheme.accentColor, size: 22),
                       onPressed: () {
                         showDialog(
                           context: context,
                           builder: (context) => AlertDialog(
-                            title: const Text("Delete Employee"),
-                            content: const Text(
-                              "Are you sure you want to delete this employee?",
-                            ),
+                            title: const Text("Remove Staff?"),
+                            content: Text("Are you sure you want to remove $name?"),
                             actions: [
+                              TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
                               TextButton(
                                 onPressed: () {
                                   Navigator.pop(context);
+                                  _deleteEmployee(context, id);
                                 },
-                                child: const Text("Cancel"),
-                              ),
-
-                              ElevatedButton(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  deleteEmployee(item['id']);
-                                },
-                                child: const Text("Delete"),
+                                child: const Text("Remove", style: TextStyle(color: AppTheme.accentColor)),
                               ),
                             ],
                           ),
